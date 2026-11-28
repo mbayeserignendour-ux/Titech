@@ -80,8 +80,15 @@ export function verifySessionToken(token: string): SessionPayload | null {
 export function isSafeHttpOrLocalPath(url: string): boolean {
   const trimmed = url.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith('/uploads/') || trimmed.startsWith('/src/assets/')) {
+  if (
+    trimmed.startsWith('/uploads/') ||
+    trimmed.startsWith('/src/assets/') ||
+    trimmed.startsWith('/assets/')
+  ) {
     return !trimmed.includes('..');
+  }
+  if (/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(trimmed)) {
+    return trimmed.length <= 4 * 1024 * 1024;
   }
   try {
     const parsed = new URL(trimmed);

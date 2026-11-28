@@ -34,9 +34,16 @@ import {
 } from './src/middleware/auth.ts';
 import { initiateSenegalPayment } from './src/services/payments.ts';
 
+const isVercel = process.env.VERCEL === '1';
 const PORT = Number(process.env.PORT) || 3000;
-const UPLOADS_DIR = path.resolve(process.cwd(), 'uploads');
-fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+const UPLOADS_DIR = isVercel
+  ? '/tmp/uploads'
+  : path.resolve(process.cwd(), 'uploads');
+try {
+  fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+} catch {
+  // Ignore if filesystem is read-only
+}
 
 let seedPromise: Promise<void> | null = null;
 function ensureSeeded(): Promise<void> {
@@ -49,23 +56,25 @@ function ensureSeeded(): Promise<void> {
   return seedPromise;
 }
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
-  filename: (_req, file, cb) => {
-    const extMap: Record<string, string> = {
-      'image/jpeg': '.jpg',
-      'image/png': '.png',
-      'image/webp': '.webp',
-    };
-    const ext = extMap[file.mimetype] || '.jpg';
-    const safeName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
-    cb(null, safeName);
-  },
-});
+const storage = isVercel
+  ? multer.memoryStorage()
+  : multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, UPLOADS_DIR),
+      filename: (_req, file, cb) => {
+        const extMap: Record<string, string> = {
+          'image/jpeg': '.jpg',
+          'image/png': '.png',
+          'image/webp': '.webp',
+        };
+        const ext = extMap[file.mimetype] || '.jpg';
+        const safeName = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}${ext}`;
+        cb(null, safeName);
+      },
+    });
 
 const upload = multer({
   storage,
-  limits: { fileSize: 5 * 1024 * 1024 },
+  limits: { fileSize: isVercel ? 2 * 1024 * 1024 : 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
     if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) {
       cb(null, true);
@@ -1283,7 +1292,11 @@ app.post(
   upload.array('images', 8),
   (req, res) => {
     const files = (req.files as Express.Multer.File[]) || [];
-    const urls = files.map((f) => `/uploads/${f.filename}`);
+    const urls = files.map((f) =>
+      isVercel && f.buffer
+        ? `data:${f.mimetype};base64,${f.buffer.toString('base64')}`
+        : `/uploads/${f.filename}`
+    );
     res.json({ urls });
   }
 );
@@ -1862,4 +1875,8 @@ async function startServer() {
   });
 }
 
-startServer();
+if (!isVercel) {
+  startServer();
+}
+
+export default app;
