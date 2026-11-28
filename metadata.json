@@ -1,0 +1,6 @@
+{
+  "name": "TITECH",
+  "description": "Plateforme e-commerce professionnelle de matériel audiovisuel, photographie, vidéo, sonorisation et studio à Thiès, Sénégal.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
